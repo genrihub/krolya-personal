@@ -841,14 +841,15 @@ async function doLogin() {
   btn.innerHTML = '<span class="spinner"></span>Проверка данных...';
   try {
     const r = await publicPost('/api/auth/login', { login, password });
-    const d = await r.json();
-    if (!r.ok) { errEl.textContent = d.error || 'Ошибка входа'; return; }
+    const data = await r.json();
+    if (!r.ok) { errEl.textContent = data.error || 'Ошибка входа'; return; }
     btn.innerHTML = '<span class="spinner"></span>Загрузка кабинета...';
-    SESSION_TOKEN = d.token;
+    SESSION_TOKEN = data.token;
     localStorage.setItem('kl_session', SESSION_TOKEN);
-    await refreshData(); showApp();
+    await refreshData();
+    showApp();
   } catch (e) {
-    errEl.textContent = `Ошибка связи (${API_BASE || 'шлюз не найден'}): ${e.message || e}`;
+    errEl.textContent = `Ошибка связи: ${e.message || e}`;
   } finally {
     btn.disabled = false;
     btn.innerHTML = '🔐 Войти в систему';
