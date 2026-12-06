@@ -720,7 +720,7 @@ const GATEWAYS_RAW_URL = [
   'gateways.json'
 ].join('/');
 
-let API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? '' : (localStorage.getItem('kl_api_base') || '');
+let API_BASE = '';
 let ALL_GATEWAYS = [];
 
 async function resolveApiBase(force = false) {
