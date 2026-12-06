@@ -404,16 +404,11 @@
       </div>
     </div>
 
-    <!-- ВКЛАДКА 2: КОНСОЛЬ И КАНАЛЫ A / B / C -->
+    <!-- ВКЛАДКА 2: КОНСОЛЬ СЕРВЕРА -->
     <div id="tab-console" class="tab-pane hidden">
       <div class="page-header">
-        <h1 class="page-title">🖥 Консоль сервера и каналы связи</h1>
+        <h1 class="page-title">🖥 Консоль сервера Render</h1>
         <span class="stat-lbl">Обновляется автоматически</span>
-      </div>
-      <div class="grid-3">
-        <div class="ch-card"><div class="stat-lbl">Канал A (Основной)</div><div id="chCardA" style="margin-top:6px; font-weight:600;">—</div></div>
-        <div class="ch-card"><div class="stat-lbl">Канал B (Дублирующий)</div><div id="chCardB" style="margin-top:6px; font-weight:600;">—</div></div>
-        <div class="ch-card"><div class="stat-lbl">Канал C (Резервный)</div><div id="chCardC" style="margin-top:6px; font-weight:600;">—</div></div>
       </div>
       <div class="card">
         <div style="font-weight:700; margin-bottom:10px;">📟 Живой поток консоли</div>
@@ -570,6 +565,31 @@
         </div>
       </div>
 
+            <div id="serverHealthCard" class="card hidden" style="max-width:680px;">
+        <div class="row-flex" style="justify-content:space-between; margin-bottom:12px;">
+          <div style="font-weight:700; font-size:15px;">📊 Ресурсы и нагрузка сервера Render</div>
+          <span id="srvLoadBadge" class="badge">—</span>
+        </div>
+        <div class="grid-3" style="margin-bottom:12px;">
+          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:12px;">
+            <div class="stat-lbl">🧠 Оперативная память (RAM)</div>
+            <div id="srvRamUsed" style="font-weight:800; font-size:16px; margin-top:4px;">—</div>
+          </div>
+          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:12px;">
+            <div class="stat-lbl">🆓 Свободно RAM</div>
+            <div id="srvRamFree" style="font-weight:800; font-size:16px; margin-top:4px; color:#10b981;">—</div>
+          </div>
+          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:12px;">
+            <div class="stat-lbl">🗄 Размер базы данных (Диск)</div>
+            <div id="srvDbSize" style="font-weight:800; font-size:16px; margin-top:4px;">—</div>
+          </div>
+        </div>
+        <div style="background:rgba(11,15,25,0.9); border:1px solid var(--border); border-radius:99px; height:10px; overflow:hidden;">
+          <div id="srvRamBar" style="height:100%; width:0%; background:linear-gradient(90deg,#10b981,#38bdf8); transition:width 0.4s ease;"></div>
+        </div>
+      </div>
+
+
       <div class="card" style="max-width:680px;">
         <h3 style="margin-top:0;">✉️ Отправить пост в чаты</h3>
         <div class="field"><label>Куда отправить</label><select id="sendChatSelect"></select></div>
@@ -711,63 +731,30 @@
 <script>
 let SESSION_TOKEN = localStorage.getItem('kl_session') || '';
 let CURRENT_STAFF = null;
-const GATEWAYS_RAW_URL = [
-  'https:/',
-  'raw' + '.githubusercontent.com',
-  'genrihub',
-  'WebApps',
-  'main',
-  'gateways.json'
-].join('/');
 
-let API_BASE = '';
-let ALL_GATEWAYS = [];
+const API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+  ? ''
+  : ['https:/', 'krolya-rp' + '.onrender.com'].join('/');
 
-async function resolveApiBase(force = false) {
-  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-    API_BASE = '';
-    return '';
-  }
-  if (!force && API_BASE && ALL_GATEWAYS.length) return API_BASE;
-  if (force) {
-    API_BASE = '';
-    ALL_GATEWAYS = [];
-  }
-
-  try {
-    const ghApiUrl = [
-      'https:/',
-      'api' + '.github.com',
-      'repos',
-      'genrihub',
-      'WebApps',
-      'contents',
-      'gateways.json'
-    ].join('/');
-    const rApi = await fetch(`${ghApiUrl}?t=${Date.now()}`, {
-      cache: 'no-store',
-      headers: { 'Accept': 'application/vnd.github.raw+json' }
-    });
-    if (rApi.ok) {
-      const d = await rApi.json();
-      ALL_GATEWAYS = [d.api, d.api2].filter(Boolean).map(u => u.replace(/\/+$/, ''));
-      if (ALL_GATEWAYS.length) {
-        API_BASE = ALL_GATEWAYS[0];
-        return API_BASE;
-      }
-    }
-  } catch (e) {}
-
-  try {
-    const r = await fetch(`${GATEWAYS_RAW_URL}?t=${Date.now()}`, { cache: 'no-store' });
-    const d = await r.json();
-    ALL_GATEWAYS = [d.api, d.api2].filter(Boolean).map(u => u.replace(/\/+$/, ''));
-    if (ALL_GATEWAYS.length) {
-      API_BASE = ALL_GATEWAYS[0];
-    }
-  } catch (e) {}
-  return API_BASE;
+async function fetchWithFailover(path, opts) {
+  return await fetch(API_BASE + path, opts);
 }
+
+async function api(url, opts = {}) {
+  opts.headers = Object.assign({}, opts.headers || {}, { 'X-Session-Token': SESSION_TOKEN });
+  const res = await fetch(API_BASE + url, opts);
+  if (res.status === 401) { logout(); throw new Error('Unauthorized'); }
+  return res;
+}
+
+async function publicPost(path, payload) {
+  return await fetch(API_BASE + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
 
 let LAST_CHARTS = { stars: [], users: [] };
 let LAST_GLOBAL_RPS = [];
@@ -787,45 +774,10 @@ const PERM_LABELS = {
   send_post: '✉️ Отправка постов в чаты',
   logs: '📋 Просмотр логов и донатов',
   staff: '🛡 Управление персоналом',
-  console: '🖥 Консоль и каналы A/B/C',
+  console: '🖥 Консоль сервера Render',
   content: '🎨 Создание глобального контента',
   support: '🎧 Техподдержка и мини-форум',
 };
-
-async function fetchWithFailover(path, opts) {
-  await resolveApiBase(false);
-  const candidates = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
-    ? ['']
-    : Array.from(new Set([API_BASE, ...ALL_GATEWAYS].filter(Boolean)));
-
-  for (const base of candidates) {
-    try {
-      const res = await fetch(base + path, opts);
-      if (![502, 503, 504].includes(res.status)) {
-        if (base) { API_BASE = base; localStorage.setItem('kl_api_base', base); }
-        return res;
-      }
-    } catch (e) {}
-  }
-
-  await resolveApiBase(true);
-  for (const base of ALL_GATEWAYS) {
-    const res = await fetch(base + path, opts);
-    if (![502, 503, 504].includes(res.status)) {
-      API_BASE = base;
-      localStorage.setItem('kl_api_base', base);
-      return res;
-    }
-  }
-  throw new Error('Сервер недоступен');
-}
-
-async function api(url, opts = {}) {
-  opts.headers = Object.assign({}, opts.headers || {}, { 'X-Session-Token': SESSION_TOKEN, 'X-Pinggy-No-Screen': '1' });
-  const res = await fetchWithFailover(url, opts);
-  if (res.status === 401) { logout(); throw new Error('Unauthorized'); }
-  return res;
-}
 
 function finishIntro() {
   const ov = document.getElementById('introOverlay');
@@ -838,17 +790,8 @@ function finishIntro() {
   }, 560);
 }
 
-async function publicPost(path, payload) {
-  return await fetchWithFailover(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Pinggy-No-Screen': '1' },
-    body: JSON.stringify(payload)
-  });
-}
-
 
 async function initAuth() {
-  await resolveApiBase(false);
   if (SESSION_TOKEN) {
     try { await refreshData(); showApp(); return; } catch (e) {}
   }
@@ -862,13 +805,9 @@ async function initAuth() {
     vid.play().catch(() => finishIntro());
     setTimeout(finishIntro, 8500);
   }
-  let r;
-  try {
-    r = await fetch(API_BASE + '/api/auth/status', { headers: { 'X-Pinggy-No-Screen': '1' } });
-  } catch (e) {
-    await resolveApiBase(true);
-    r = await fetch(API_BASE + '/api/auth/status', { headers: { 'X-Pinggy-No-Screen': '1' } });
-  }
+  const r = await fetchWithFailover('/api/auth/status', {
+    headers: { 'X-Pinggy-No-Screen': '1' }
+  });
   const d = await r.json();
   document.getElementById('authScreen').classList.remove('hidden');
   if (!d.initialized) {
@@ -979,6 +918,22 @@ function switchTab(name, btn) {
 function can(perm) { return CURRENT_STAFF && CURRENT_STAFF.perms && CURRENT_STAFF.perms.includes(perm); }
 
 async function refreshData() {
+    const shCard = document.getElementById('serverHealthCard');
+  if (shCard) {
+    const sh = d.server_health;
+    const showSh = Boolean(sh && sh.ram_limit_mb && (can('control') || can('console')));
+    shCard.classList.toggle('hidden', !showSh);
+    if (showSh) {
+      document.getElementById('srvLoadBadge').textContent = sh.load_status;
+      document.getElementById('srvRamUsed').textContent = `${sh.ram_used_mb} / ${sh.ram_limit_mb} МБ (${sh.ram_pct}%)`;
+      document.getElementById('srvRamFree').textContent = `${sh.ram_free_mb} МБ`;
+      document.getElementById('srvDbSize').textContent = `${sh.db_size_mb} МБ`;
+      const bar = document.getElementById('srvRamBar');
+      bar.style.width = `${sh.ram_pct}%`;
+      bar.style.background = sh.ram_pct >= 82 ? '#f43f5e' : (sh.ram_pct >= 60 ? '#f59e0b' : 'linear-gradient(90deg,#10b981,#38bdf8)');
+    }
+  }
+
   const catParam = LOG_MODE === 'err' ? 'Сбой' : 'Все';
   const r = await api(`/api/stats?cat=${encodeURIComponent(catParam)}&ppage=${PLAYER_PAGE}&pq=${encodeURIComponent(PLAYER_QUERY)}`);
   const d = await r.json();
