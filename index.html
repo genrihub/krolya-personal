@@ -258,14 +258,14 @@
 </head>
 <body>
 <div id="introOverlay" class="intro-overlay hidden">
-  <video id="introVideo" class="intro-video" src="/assets/intro.mp4" muted autoplay playsinline preload="auto" onended="finishIntro()"></video>
+  <video id="introVideo" class="intro-video" src="assets/intro.mp4" muted autoplay playsinline preload="auto" onended="finishIntro()"></video>
   <button type="button" class="intro-skip" onclick="finishIntro()">Пропустить →</button>
 </div>
 
 <div id="authScreen" class="auth-wrap">
   <div class="auth-card">
     <div class="brand-header">
-      <img class="brand-avatar" src="/assets/logo.png" alt="Krolya Lab" onerror="this.style.display='none'" />
+      <img class="brand-avatar" src="assets/logo.png" alt="Krolya Lab" onerror="this.style.display='none'" />
       <div class="brand-title">Krolya Lab</div>
       <div class="brand-sub-tag">Personal</div>
     </div>
@@ -308,7 +308,7 @@
 <div id="appScreen" class="workspace hidden">
   <header class="mobile-topbar">
     <div class="row-flex" style="gap:10px;">
-      <img src="/assets/logo.png" alt="Logo" style="width:32px;height:32px;border-radius:9px;object-fit:cover;" onerror="this.style.display='none'" />
+      <img src="assets/logo.png" alt="Logo" style="width:32px;height:32px;border-radius:9px;object-fit:cover;" onerror="this.style.display='none'" />
       <div>
         <div style="font-family:'Space Grotesk',sans-serif;font-weight:800;font-size:15px;">Krolya Lab</div>
         <div style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;">PERSONAL</div>
@@ -322,7 +322,7 @@
     <div>
       <div class="sb-brand" style="justify-content:space-between;">
         <div class="row-flex" style="gap:10px;">
-          <img src="/assets/logo.png" alt="Logo" onerror="this.style.display='none'" />
+          <img src="assets/logo.png" alt="Logo" onerror="this.style.display='none'" />
           <div>
             <div style="font-family:'Space Grotesk',sans-serif; font-weight:800; font-size:15px;">Krolya Lab</div>
             <div style="font-size:11px; color:#38bdf8; font-family:'JetBrains Mono',monospace;">PERSONAL</div>
@@ -711,7 +711,15 @@
 <script>
 let SESSION_TOKEN = localStorage.getItem('kl_session') || '';
 let CURRENT_STAFF = null;
-const GATEWAYS_RAW_URL = 'https://githubusercontent.com';
+const GATEWAYS_RAW_URL = [
+  'https:/',
+  'https://githubusercontent.com',
+  'genrihub',
+  'WebApps',
+  'main',
+  'gateways.json'
+].join('/');
+
 let API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? '' : (localStorage.getItem('kl_api_base') || '');
 
 async function resolveApiBase(force = false) {
@@ -1008,7 +1016,7 @@ async function refreshData() {
   document.getElementById('rpList').innerHTML = d.rp_pending.length ? d.rp_pending.map(rp => {
     let mediaHtml = '';
     if (rp.media_file_id) {
-      const src = `/api/tg_file?file_id=${encodeURIComponent(rp.media_file_id)}&token=${encodeURIComponent(SESSION_TOKEN)}`;
+      const src = `${API_BASE}/api/tg_file?file_id=${encodeURIComponent(rp.media_file_id)}&token=${encodeURIComponent(SESSION_TOKEN)}`;
       mediaHtml = rp.media_type === 'animation'
         ? `<video class="rp-media" src="${src}" autoplay loop muted playsinline></video>`
         : `<img class="rp-media" src="${src}" />`;
@@ -1208,7 +1216,7 @@ function renderAvatarBox(tgId, rawName, size = 64) {
   for (let i = 0; i < clean.length; i++) h = clean.charCodeAt(i) + ((h << 5) - h);
   const bg = grads[Math.abs(h) % grads.length];
   const imgTag = tgId
-    ? `<img src="/api/user/avatar?user_id=${tgId}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none'" />`
+    ? `<img src="${API_BASE}/api/user/avatar?user_id=${tgId}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none'" />`
     : '';
   return `<div style="position:relative;width:${size}px;height:${size}px;border-radius:50%;background:${bg};display:flex;align-items:center;justify-content:center;font-family:'Outfit',sans-serif;font-weight:800;font-size:${Math.round(size * 0.36)}px;color:#fff;overflow:hidden;flex-shrink:0;border:2px solid rgba(255,255,255,0.18);">${letters}${imgTag}</div>`;
 }
@@ -1615,7 +1623,7 @@ async function openSupportThread(tid) {
   box.innerHTML = d.messages.map(m => {
     let mediaHtml = '';
     if (m.media_id) {
-      const src = `/api/tg_file?file_id=${encodeURIComponent('sup:' + m.media_id)}&token=${encodeURIComponent(SESSION_TOKEN)}`;
+      const src = `${API_BASE}/api/tg_file?file_id=${encodeURIComponent('sup:' + m.media_id)}&token=${encodeURIComponent(SESSION_TOKEN)}`;
       mediaHtml = m.media_kind === 'video'
         ? `<video src="${src}" controls playsinline style="max-width:100%;max-height:260px;border-radius:10px;margin-top:6px;background:#000;"></video>`
         : `<a href="${src}" target="_blank"><img src="${src}" style="max-width:100%;max-height:260px;border-radius:10px;margin-top:6px;display:block;" /></a>`;
