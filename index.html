@@ -728,7 +728,11 @@ async function resolveApiBase(force = false) {
     API_BASE = '';
     return '';
   }
-  if (API_BASE && !force && ALL_GATEWAYS.length) return API_BASE;
+  if (!force && API_BASE && ALL_GATEWAYS.length) return API_BASE;
+  if (force) {
+    API_BASE = '';
+    ALL_GATEWAYS = [];
+  }
 
   try {
     const ghApiUrl = [
