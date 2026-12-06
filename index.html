@@ -729,13 +729,37 @@ async function resolveApiBase(force = false) {
     return '';
   }
   if (API_BASE && !force && ALL_GATEWAYS.length) return API_BASE;
+
+  try {
+    const ghApiUrl = [
+      'https:/',
+      'api' + '.github.com',
+      'repos',
+      'genrihub',
+      'WebApps',
+      'contents',
+      'gateways.json'
+    ].join('/');
+    const rApi = await fetch(`${ghApiUrl}?t=${Date.now()}`, {
+      cache: 'no-store',
+      headers: { 'Accept': 'application/vnd.github.raw+json' }
+    });
+    if (rApi.ok) {
+      const d = await rApi.json();
+      ALL_GATEWAYS = [d.api, d.api2].filter(Boolean).map(u => u.replace(/\/+$/, ''));
+      if (ALL_GATEWAYS.length) {
+        API_BASE = ALL_GATEWAYS[0];
+        return API_BASE;
+      }
+    }
+  } catch (e) {}
+
   try {
     const r = await fetch(`${GATEWAYS_RAW_URL}?t=${Date.now()}`, { cache: 'no-store' });
     const d = await r.json();
     ALL_GATEWAYS = [d.api, d.api2].filter(Boolean).map(u => u.replace(/\/+$/, ''));
     if (ALL_GATEWAYS.length) {
       API_BASE = ALL_GATEWAYS[0];
-      localStorage.setItem('kl_api_base', API_BASE);
     }
   } catch (e) {}
   return API_BASE;
