@@ -919,7 +919,14 @@ function switchTab(name, btn) {
 function can(perm) { return CURRENT_STAFF && CURRENT_STAFF.perms && CURRENT_STAFF.perms.includes(perm); }
 
 async function refreshData() {
-    const shCard = document.getElementById('serverHealthCard');
+  const catParam = LOG_MODE === 'err' ? 'Сбой' : 'Все';
+  const r = await api(`/api/stats?cat=${encodeURIComponent(catParam)}&ppage=${PLAYER_PAGE}&pq=${encodeURIComponent(PLAYER_QUERY)}`);
+  const d = await r.json();
+  CURRENT_STAFF = d.staff;
+  if (d.charts) LAST_CHARTS = d.charts;
+  if (d.global_rps) { LAST_GLOBAL_RPS = d.global_rps; renderGlobalRpList(); }
+
+  const shCard = document.getElementById('serverHealthCard');
   if (shCard) {
     const sh = d.server_health;
     const showSh = Boolean(sh && sh.ram_limit_mb && (can('control') || can('console')));
@@ -934,13 +941,6 @@ async function refreshData() {
       bar.style.background = sh.ram_pct >= 82 ? '#f43f5e' : (sh.ram_pct >= 60 ? '#f59e0b' : 'linear-gradient(90deg,#10b981,#38bdf8)');
     }
   }
-
-  const catParam = LOG_MODE === 'err' ? 'Сбой' : 'Все';
-  const r = await api(`/api/stats?cat=${encodeURIComponent(catParam)}&ppage=${PLAYER_PAGE}&pq=${encodeURIComponent(PLAYER_QUERY)}`);
-  const d = await r.json();
-  CURRENT_STAFF = d.staff;
-  if (d.charts) LAST_CHARTS = d.charts;
-  if (d.global_rps) { LAST_GLOBAL_RPS = d.global_rps; renderGlobalRpList(); }
 
   document.getElementById('backupBtn').classList.toggle('hidden', !can('backup'));
   document.getElementById('pricesCard').classList.toggle('hidden', !can('prices'));
