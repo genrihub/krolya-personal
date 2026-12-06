@@ -570,7 +570,7 @@
           <div style="font-weight:700; font-size:15px;">📊 Ресурсы и нагрузка сервера Render</div>
           <span id="srvLoadBadge" class="badge">—</span>
         </div>
-        <div class="grid-3" style="margin-bottom:12px;">
+        <div class="grid-4" style="margin-bottom:12px;">
           <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:12px;">
             <div class="stat-lbl">🧠 Оперативная память (RAM)</div>
             <div id="srvRamUsed" style="font-weight:800; font-size:16px; margin-top:4px;">—</div>
@@ -578,6 +578,10 @@
           <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:12px;">
             <div class="stat-lbl">🆓 Свободно RAM</div>
             <div id="srvRamFree" style="font-weight:800; font-size:16px; margin-top:4px; color:#10b981;">—</div>
+          </div>
+          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:12px;">
+            <div class="stat-lbl">⚡ Процессор (CPU)</div>
+            <div id="srvCpuUsed" style="font-weight:800; font-size:16px; margin-top:4px;">—</div>
           </div>
           <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:12px;">
             <div class="stat-lbl">🗄 Размер базы данных (Диск)</div>
@@ -935,6 +939,7 @@ async function refreshData() {
       document.getElementById('srvLoadBadge').textContent = sh.load_status;
       document.getElementById('srvRamUsed').textContent = `${sh.ram_used_mb} / ${sh.ram_limit_mb} МБ (${sh.ram_pct}%)`;
       document.getElementById('srvRamFree').textContent = `${sh.ram_free_mb} МБ`;
+      document.getElementById('srvCpuUsed').textContent = `${sh.cpu_pct || 0}% (лимит 0.1 vCPU)`;
       document.getElementById('srvDbSize').textContent = `${sh.db_size_mb} МБ`;
       const bar = document.getElementById('srvRamBar');
       bar.style.width = `${sh.ram_pct}%`;
