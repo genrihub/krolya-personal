@@ -881,7 +881,7 @@ async function doLogin() {
     localStorage.setItem('kl_session', SESSION_TOKEN);
     await refreshData(); showApp();
   } catch (e) {
-    errEl.textContent = 'Ошибка соединения с сервером';
+    errEl.textContent = `Ошибка связи (${API_BASE || 'шлюз не найден'}): ${e.message || e}`;
   } finally {
     btn.disabled = false;
     btn.innerHTML = '🔐 Войти в систему';
