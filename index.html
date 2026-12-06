@@ -258,7 +258,7 @@
 </head>
 <body>
 <div id="introOverlay" class="intro-overlay hidden">
-  <video id="introVideo" class="intro-video" src="assets/intro.mp4" muted autoplay playsinline preload="auto" onended="finishIntro()"></video>
+  <video id="introVideo" class="intro-video" src="assets/intro.mp4" muted playsinline preload="none" onended="finishIntro()"></video>
   <button type="button" class="intro-skip" onclick="finishIntro()">Пропустить →</button>
 </div>
 
@@ -720,26 +720,27 @@ const GATEWAYS_RAW_URL = [
   'gateways.json'
 ].join('/');
 
-
 let API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? '' : (localStorage.getItem('kl_api_base') || '');
+let ALL_GATEWAYS = [];
 
 async function resolveApiBase(force = false) {
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
     API_BASE = '';
     return '';
   }
-  if (API_BASE && !force) return API_BASE;
+  if (API_BASE && !force && ALL_GATEWAYS.length) return API_BASE;
   try {
     const r = await fetch(`${GATEWAYS_RAW_URL}?t=${Date.now()}`, { cache: 'no-store' });
     const d = await r.json();
-    const candidate = (d.api || d.api2 || '').replace(/\/+$/, '');
-    if (candidate) {
-      API_BASE = candidate;
+    ALL_GATEWAYS = [d.api, d.api2].filter(Boolean).map(u => u.replace(/\/+$/, ''));
+    if (ALL_GATEWAYS.length) {
+      API_BASE = ALL_GATEWAYS[0];
       localStorage.setItem('kl_api_base', API_BASE);
     }
   } catch (e) {}
   return API_BASE;
 }
+
 let LAST_CHARTS = { stars: [], users: [] };
 let LAST_GLOBAL_RPS = [];
 let PLAYER_PAGE = 1;
@@ -763,17 +764,37 @@ const PERM_LABELS = {
   support: '🎧 Техподдержка и мини-форум',
 };
 
-async function api(url, opts = {}) {
+async function fetchWithFailover(path, opts) {
   await resolveApiBase(false);
-  opts.headers = Object.assign({}, opts.headers || {}, { 'X-Session-Token': SESSION_TOKEN, 'X-Pinggy-No-Screen': '1' });
-  let res;
-  try {
-    res = await fetch(API_BASE + url, opts);
-  } catch (err) {
-    // Если туннель сменил адрес — обновляем gateways.json и повторяем запрос
-    await resolveApiBase(true);
-    res = await fetch(API_BASE + url, opts);
+  const candidates = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+    ? ['']
+    : Array.from(new Set([API_BASE, ...ALL_GATEWAYS].filter(Boolean)));
+
+  for (const base of candidates) {
+    try {
+      const res = await fetch(base + path, opts);
+      if (![502, 503, 504].includes(res.status)) {
+        if (base) { API_BASE = base; localStorage.setItem('kl_api_base', base); }
+        return res;
+      }
+    } catch (e) {}
   }
+
+  await resolveApiBase(true);
+  for (const base of ALL_GATEWAYS) {
+    const res = await fetch(base + path, opts);
+    if (![502, 503, 504].includes(res.status)) {
+      API_BASE = base;
+      localStorage.setItem('kl_api_base', base);
+      return res;
+    }
+  }
+  throw new Error('Сервер недоступен');
+}
+
+async function api(url, opts = {}) {
+  opts.headers = Object.assign({}, opts.headers || {}, { 'X-Session-Token': SESSION_TOKEN, 'X-Pinggy-No-Screen': '1' });
+  const res = await fetchWithFailover(url, opts);
   if (res.status === 401) { logout(); throw new Error('Unauthorized'); }
   return res;
 }
@@ -790,29 +811,25 @@ function finishIntro() {
 }
 
 async function publicPost(path, payload) {
-  await resolveApiBase(false);
-  const opts = {
+  return await fetchWithFailover(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Pinggy-No-Screen': '1' },
     body: JSON.stringify(payload)
-  };
-  try {
-    return await fetch(API_BASE + path, opts);
-  } catch (e) {
-    await resolveApiBase(true);
-    return await fetch(API_BASE + path, opts);
-  }
+  });
 }
+
 
 async function initAuth() {
   await resolveApiBase(false);
   if (SESSION_TOKEN) {
     try { await refreshData(); showApp(); return; } catch (e) {}
   }
+  const isDesktop = window.innerWidth > 820 && !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   const ov = document.getElementById('introOverlay');
   const vid = document.getElementById('introVideo');
-  if (ov && vid) {
+  if (isDesktop && ov && vid) {
     ov.classList.remove('hidden');
+    vid.preload = 'auto';
     vid.currentTime = 0;
     vid.play().catch(() => finishIntro());
     setTimeout(finishIntro, 8500);
